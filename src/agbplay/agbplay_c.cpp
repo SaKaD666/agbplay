@@ -18,6 +18,11 @@ struct AgbplayState {
     std::vector<sample> leftover;
     size_t leftoverPos = 0;
 
+    float fadeGain = 1.0f;
+    float fadeStep = 0.0f;
+    int fadePlayer = -1;
+    bool fadeOutActive = false;
+
     explicit AgbplayState(Rom &&r) : rom(std::move(r)) {}
 };
 
@@ -56,6 +61,7 @@ int agbplay_init(const uint8_t *rom_data, size_t rom_size, const AgbplayConfig *
         MP2KSoundMode mp2kMode{};
         mp2kMode.vol = cfg->pcm_vol ? cfg->pcm_vol : 15;
         mp2kMode.rev = cfg->reverb_level;
+        mp2kMode.freq = 4; /* 13379 Hz */
 
         AgbplaySoundMode agbMode{};
         agbMode.resamplerTypeFixed = ToResamplerType(cfg->resampler_type);
@@ -64,7 +70,9 @@ int agbplay_init(const uint8_t *rom_data, size_t rom_size, const AgbplayConfig *
         songTable.pos = cfg->song_table_pos;
         songTable.count = cfg->song_count;
 
-        PlayerTableInfo playerTable{};
+        PlayerTableInfo playerTable(4);
+        for (auto &p : playerTable)
+            p.maxTracks = 16;
 
         state->ctx = std::make_unique<MP2KContext>(
             cfg->sample_rate ? cfg->sample_rate : 48000,
@@ -91,8 +99,22 @@ void agbplay_shutdown(void)
 
 void agbplay_play_song(uint16_t song_id)
 {
-    if (g_state && g_state->ctx)
+    if (g_state && g_state->ctx) {
+        g_state->fadeGain = 1.0f;
+        g_state->fadeStep = 0.0f;
+        g_state->fadeOutActive = false;
         g_state->ctx->m4aSongNumStart(song_id);
+    }
+}
+
+void agbplay_play_song_or_change(uint16_t song_id)
+{
+    if (g_state && g_state->ctx) {
+        g_state->fadeGain = 1.0f;
+        g_state->fadeStep = 0.0f;
+        g_state->fadeOutActive = false;
+        g_state->ctx->m4aSongNumStartOrChange(song_id);
+    }
 }
 
 void agbplay_stop_song(uint16_t song_id)
@@ -105,6 +127,112 @@ void agbplay_stop_all(void)
 {
     if (g_state && g_state->ctx)
         g_state->ctx->m4aMPlayAllStop();
+}
+
+void agbplay_mplay_stop(int player_idx)
+{
+    if (g_state && g_state->ctx && player_idx >= 0)
+        g_state->ctx->m4aMPlayStop(static_cast<uint8_t>(player_idx));
+}
+
+void agbplay_mplay_continue(int player_idx)
+{
+    if (g_state && g_state->ctx && player_idx >= 0)
+        g_state->ctx->m4aMPlayContinue(static_cast<uint8_t>(player_idx));
+}
+
+void agbplay_mplay_fadeout(int player_idx, uint16_t speed)
+{
+    if (!g_state || !g_state->ctx || player_idx < 0)
+        return;
+    if (static_cast<size_t>(player_idx) >= g_state->ctx->players.size())
+        return;
+    auto &player = g_state->ctx->players[static_cast<size_t>(player_idx)];
+    if (speed == 0) {
+        g_state->ctx->m4aMPlayStop(static_cast<uint8_t>(player_idx));
+        player.fadeVol = 1.0f;
+        player.fadeStep = 0.0f;
+        player.fadeOutActive = false;
+        return;
+    }
+    player.fadeStep = -1.0f / (static_cast<float>(speed) * 64.0f);
+    player.fadeOutActive = true;
+}
+
+void agbplay_mplay_fadein(int player_idx, uint16_t speed)
+{
+    if (!g_state || !g_state->ctx || player_idx < 0)
+        return;
+    if (static_cast<size_t>(player_idx) >= g_state->ctx->players.size())
+        return;
+    auto &player = g_state->ctx->players[static_cast<size_t>(player_idx)];
+    g_state->ctx->m4aMPlayContinue(static_cast<uint8_t>(player_idx));
+    if (speed == 0) {
+        player.fadeVol = 1.0f;
+        player.fadeStep = 0.0f;
+        player.fadeOutActive = false;
+        return;
+    }
+    player.fadeVol = 0.0f;
+    player.fadeStep = 1.0f / (static_cast<float>(speed) * 64.0f);
+    player.fadeOutActive = false;
+}
+
+void agbplay_mplay_volume(int player_idx, uint16_t track_bits, uint16_t volume)
+{
+    if (!g_state || !g_state->ctx || player_idx < 0)
+        return;
+    if (static_cast<size_t>(player_idx) >= g_state->ctx->players.size())
+        return;
+    auto &tracks = g_state->ctx->players[static_cast<size_t>(player_idx)].tracks;
+    uint8_t vol = static_cast<uint8_t>(std::min<uint16_t>(volume >> 1, 127));
+    for (size_t i = 0; i < tracks.size() && i < 16; i++) {
+        if (track_bits & (1u << i))
+            tracks[i].vol = vol;
+    }
+}
+
+void agbplay_mplay_tempo(int player_idx, uint16_t tempo)
+{
+    if (!g_state || !g_state->ctx || player_idx < 0)
+        return;
+    if (static_cast<size_t>(player_idx) >= g_state->ctx->players.size())
+        return;
+    auto &player = g_state->ctx->players[static_cast<size_t>(player_idx)];
+    if (player.bpm > 0)
+        player.bpm = static_cast<uint16_t>((static_cast<uint32_t>(player.bpm) * tempo) >> 8);
+}
+
+void agbplay_mplay_pitch(int player_idx, uint16_t track_bits, int16_t pitch)
+{
+    if (!g_state || !g_state->ctx || player_idx < 0)
+        return;
+    if (static_cast<size_t>(player_idx) >= g_state->ctx->players.size())
+        return;
+    auto &tracks = g_state->ctx->players[static_cast<size_t>(player_idx)].tracks;
+    for (size_t i = 0; i < tracks.size() && i < 16; i++) {
+        if (track_bits & (1u << i))
+            tracks[i].pitch = pitch;
+    }
+}
+
+void agbplay_mplay_panpot(int player_idx, uint16_t track_bits, int8_t pan)
+{
+    if (!g_state || !g_state->ctx || player_idx < 0)
+        return;
+    if (static_cast<size_t>(player_idx) >= g_state->ctx->players.size())
+        return;
+    auto &tracks = g_state->ctx->players[static_cast<size_t>(player_idx)].tracks;
+    for (size_t i = 0; i < tracks.size() && i < 16; i++) {
+        if (track_bits & (1u << i))
+            tracks[i].pan = pan;
+    }
+}
+
+void agbplay_sound_mode(uint32_t mode)
+{
+    if (g_state && g_state->ctx)
+        g_state->ctx->m4aSoundMode(mode);
 }
 
 int agbplay_process(float *out_lr, size_t frames)

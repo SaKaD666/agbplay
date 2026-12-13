@@ -24,6 +24,9 @@ struct MP2KPlayer
     /* playback state */
     bool playing = false;
     bool finished = true;
+    float fadeVol = 1.0f;
+    float fadeStep = 0.0f;
+    bool fadeOutActive = false;
 
     /* player timing state */
     size_t interframeCount = 0;

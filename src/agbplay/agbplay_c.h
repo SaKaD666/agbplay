@@ -26,8 +26,18 @@ void agbplay_shutdown(void);
 
 /* Playback control. */
 void agbplay_play_song(uint16_t song_id);
+void agbplay_play_song_or_change(uint16_t song_id);
 void agbplay_stop_song(uint16_t song_id);
 void agbplay_stop_all(void);
+void agbplay_mplay_stop(int player_idx);
+void agbplay_mplay_continue(int player_idx);
+void agbplay_mplay_fadeout(int player_idx, uint16_t speed);
+void agbplay_mplay_fadein(int player_idx, uint16_t speed);
+void agbplay_mplay_volume(int player_idx, uint16_t track_bits, uint16_t volume);
+void agbplay_mplay_tempo(int player_idx, uint16_t tempo);
+void agbplay_mplay_pitch(int player_idx, uint16_t track_bits, int16_t pitch);
+void agbplay_mplay_panpot(int player_idx, uint16_t track_bits, int8_t pan);
+void agbplay_sound_mode(uint32_t mode);
 
 /* Generate `frames` stereo float32 samples into `out_lr` (2 * frames floats).
  * Returns 0 on success, -1 if not initialized. */

@@ -133,14 +133,17 @@ void SoundMixer::Process()
 
     /* 8. master mixdown */
     for (MP2KPlayer &player : ctx.players) {
+        const float pGain = player.fadeVol;
+        if (pGain <= 0.0f)
+            continue;
         for (MP2KTrack &trk : player.tracks) {
             if (trk.muted)
                 continue;
 
             assert(ctx.masterAudioBuffer.size() == trk.audioBuffer.size());
             for (size_t i = 0; i < ctx.masterAudioBuffer.size(); i++) {
-                ctx.masterAudioBuffer[i].left += trk.audioBuffer[i].left;
-                ctx.masterAudioBuffer[i].right += trk.audioBuffer[i].right;
+                ctx.masterAudioBuffer[i].left += trk.audioBuffer[i].left * pGain;
+                ctx.masterAudioBuffer[i].right += trk.audioBuffer[i].right * pGain;
             }
         }
     }

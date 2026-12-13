@@ -36,6 +36,20 @@ MP2KContext::MP2KContext(
 
 void MP2KContext::m4aSoundMain()
 {
+    for (MP2KPlayer &player : players) {
+        if (player.fadeStep != 0.0f) {
+            player.fadeVol += player.fadeStep;
+            if (player.fadeOutActive && player.fadeVol <= 0.0f) {
+                player.fadeVol = 0.0f;
+                player.fadeStep = 0.0f;
+                player.fadeOutActive = false;
+                m4aMPlayStop(player.playerIdx);
+            } else if (!player.fadeOutActive && player.fadeVol >= 1.0f) {
+                player.fadeVol = 1.0f;
+                player.fadeStep = 0.0f;
+            }
+        }
+    }
     reader.Process();
     mixer.Process();
 }
@@ -162,6 +176,10 @@ void MP2KContext::m4aMPlayStart(uint8_t playerIdx, size_t songPos)
             return;
     }
 
+    player.fadeVol = 1.0f;
+    player.fadeStep = 0.0f;
+    player.fadeOutActive = false;
+
     for (MP2KTrack &trk : player.tracks)
         trk.Stop();
 
@@ -177,6 +195,10 @@ void MP2KContext::m4aMPlayStop(uint8_t playerIdx)
     MP2KPlayer &player = players.at(playerIdx);
 
     player.playing = false;
+
+    player.fadeVol = 1.0f;
+    player.fadeStep = 0.0f;
+    player.fadeOutActive = false;
 
     for (MP2KTrack &trk : player.tracks)
         trk.Stop();
@@ -202,7 +224,11 @@ void MP2KContext::m4aSoundClear()
     noiseChannels.clear();
 
     for (MP2KPlayer &player : players) {
-        for (MP2KTrack &trk : player.tracks) {
+        player.fadeVol = 1.0f;
+    player.fadeStep = 0.0f;
+    player.fadeOutActive = false;
+
+    for (MP2KTrack &trk : player.tracks) {
             trk.reverb->Reset();
         }
     }
