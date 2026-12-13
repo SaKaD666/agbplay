@@ -14,7 +14,11 @@ typedef struct AgbplayConfig {
     int8_t max_loops;
     uint8_t reverb_level;   /* 0-127, default 0 */
     uint8_t pcm_vol;        /* 0-15, default 15 */
-    uint8_t resampler_type; /* 0=nearest, 1=linear, 2=sinc, 3=blep */
+    uint8_t resampler_type_normal; /* 0=nearest, 1=linear, 2=sinc, 3=blep, 4=blamp */
+    uint8_t resampler_type_fixed;  /* 0=nearest, 1=linear, 2=sinc, 3=blep, 4=blamp */
+    uint8_t accurate_ch3_quantization; /* 0 or 1 */
+    uint8_t accurate_ch3_volume;       /* 0 or 1 */
+    uint8_t emulate_cgb_sustain_bug;   /* 0 or 1 */
 } AgbplayConfig;
 
 /* Initialize agbplay engine from a GBA ROM buffer in memory.

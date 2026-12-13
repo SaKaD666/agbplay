@@ -39,6 +39,8 @@ ResamplerType ToResamplerType(uint8_t type)
         return ResamplerType::SINC;
     case 3:
         return ResamplerType::BLEP;
+    case 4:
+        return ResamplerType::BLAMP;
     default:
         return ResamplerType::LINEAR;
     }
@@ -64,7 +66,11 @@ int agbplay_init(const uint8_t *rom_data, size_t rom_size, const AgbplayConfig *
         mp2kMode.freq = 4; /* 13379 Hz */
 
         AgbplaySoundMode agbMode{};
-        agbMode.resamplerTypeFixed = ToResamplerType(cfg->resampler_type);
+        agbMode.resamplerTypeNormal = ToResamplerType(cfg->resampler_type_normal);
+        agbMode.resamplerTypeFixed = ToResamplerType(cfg->resampler_type_fixed);
+        agbMode.accurateCh3Quantization = (cfg->accurate_ch3_quantization != 0);
+        agbMode.accurateCh3Volume = (cfg->accurate_ch3_volume != 0);
+        agbMode.emulateCgbSustainBug = (cfg->emulate_cgb_sustain_bug != 0);
 
         SongTableInfo songTable{};
         songTable.pos = cfg->song_table_pos;
