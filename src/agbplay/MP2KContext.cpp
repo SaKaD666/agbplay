@@ -23,7 +23,6 @@ MP2KContext::MP2KContext(
     agbplaySoundMode(agbplaySoundMode),
     songTableInfo(songTableInfo),
     memaccArea(256),
-    masterLoudnessCalculator(LOUDNESS_LP_FREQ, sampleRate),
     maxLoops(maxLoops)
 {
     assert(playerTableInfo.size() <= 32);
@@ -249,10 +248,10 @@ void MP2KContext::GetVisualizerState(MP2KVisualizerState &visualizerState)
             MP2KTrack &trk_src = player_src.tracks.at(trackIdx);
             auto &trk_dst = player_dst.tracks.at(trackIdx);
 
-            trk_src.loudnessCalculator.CalcLoudness(trk_src.audioBuffer);
-            trk_src.loudnessCalculator.GetLoudness(
-                trk_dst.rmsLeft, trk_dst.rmsRight, trk_dst.peakLeft, trk_dst.peakRight
-            );
+            trk_dst.rmsLeft = 0.0f;
+            trk_dst.rmsRight = 0.0f;
+            trk_dst.peakLeft = 0.0f;
+            trk_dst.peakRight = 0.0f;
 
             trk_dst.trackPtr = static_cast<uint32_t>(trk_src.pos);
             trk_dst.isCalling = trk_src.patternLevel > 0;
@@ -270,11 +269,8 @@ void MP2KContext::GetVisualizerState(MP2KVisualizerState &visualizerState)
         }
     }
 
-    masterLoudnessCalculator.CalcLoudness(masterAudioBuffer);
-    masterLoudnessCalculator.GetLoudness(
-        visualizerState.masterRmsLeft,
-        visualizerState.masterRmsRight,
-        visualizerState.masterPeakLeft,
-        visualizerState.masterPeakRight
-    );
+    visualizerState.masterRmsLeft = 0.0f;
+    visualizerState.masterRmsRight = 0.0f;
+    visualizerState.masterPeakLeft = 0.0f;
+    visualizerState.masterPeakRight = 0.0f;
 }

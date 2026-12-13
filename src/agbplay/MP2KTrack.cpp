@@ -7,7 +7,7 @@
 #include <cassert>
 
 MP2KTrack::MP2KTrack(const MP2KContext &ctx, uint8_t trackIdx) :
-    loudnessCalculator(LOUDNESS_LP_FREQ, ctx.sampleRate), trackIdx(trackIdx)
+    trackIdx(trackIdx)
 {
     Init(0);
 }

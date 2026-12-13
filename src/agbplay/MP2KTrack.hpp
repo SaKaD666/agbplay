@@ -8,7 +8,6 @@
 
 // TODO remove dependency for NUM_NOTES, and possibly remove active notes state?
 #include "Constants.hpp"
-#include "LoudnessCalculator.hpp"
 #include "Types.hpp"
 
 #define TRACK_CALL_STACK_SIZE 3
@@ -38,7 +37,6 @@ struct MP2KTrack
     VoiceFlags activeVoiceTypes;
     std::vector<sample> audioBuffer;
     std::unique_ptr<ReverbEffect> reverb;
-    LoudnessCalculator loudnessCalculator;
 
     size_t pos;
     size_t returnPos[TRACK_CALL_STACK_SIZE];

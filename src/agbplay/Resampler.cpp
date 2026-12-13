@@ -4,7 +4,14 @@
 #include "ResamplerAVX2.hpp"
 #include "Util.hpp"
 
-#include <boost/math/special_functions/sinc.hpp>
+#include <cmath>
+
+static inline double sinc_pi(double x)
+{
+    if (std::abs(x) < 1e-12)
+        return 1.0;
+    return std::sin(x) / x;
+}
 
 const bool AVX2_SUPPORTED = []() {
 #ifdef AGBPLAY_WITH_AVX2
@@ -212,7 +219,7 @@ const std::array<float, Resampler::INTERP_FILTER_LUT_SIZE + 2> SincResampler::si
     std::array<float, INTERP_FILTER_LUT_SIZE + 2> l;
     for (size_t i = 0; i < INTERP_FILTER_LUT_SIZE + 1; i++) {
         float index = float(i) * float(INTERP_FILTER_SIZE * M_PI / double(INTERP_FILTER_LUT_SIZE));
-        l[i] = boost::math::sinc_pi(index);
+        l[i] = sinc_pi(index);
     }
     l[INTERP_FILTER_LUT_SIZE + 1] = 0.0f;
     return l;
@@ -342,7 +349,7 @@ const std::array<float, Resampler::INTERP_FILTER_LUT_SIZE + 2> BlepResampler::Si
         l[i] = static_cast<float>(acc * integral_level + 0.5 * convergence_level);
         for (size_t j = 0; j < INTEGRAL_RESOLUTION; j++) {
             index += integration_inc;
-            double new_value = boost::math::sinc_pi(M_PI * index);
+            double new_value = sinc_pi(M_PI * index);
             acc += (new_value + prev_value) * integration_inc * 0.5;
             prev_value = new_value;
         }
@@ -433,7 +440,7 @@ const std::array<float, Resampler::INTERP_FILTER_LUT_SIZE + 2> BlampResampler::T
 
         for (size_t j = 0; j < INTEGRAL_RESOLUTION; j++) {
             index += integration_inc;
-            double new_value = boost::math::sinc_pi(M_PI * index);
+            double new_value = sinc_pi(M_PI * index);
             acc += (new_value + prev_value) * integration_inc * 0.5;
             prev_value = new_value;
         }

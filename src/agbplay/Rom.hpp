@@ -4,13 +4,10 @@
 #include "Xcept.hpp"
 
 #include <cstdint>
-#include <filesystem>
 #include <memory>
 #include <span>
 #include <string>
 #include <vector>
-
-class FileReader;
 
 class Rom
 {
@@ -22,11 +19,10 @@ public:
     Rom(const Rom &) = delete;
     Rom &operator=(const Rom &) = delete;
 
-    static Rom LoadFromFile(const std::filesystem::path &filePath);
     static Rom LoadFromBufferCopy(std::span<uint8_t> buffer);    // buffer may be freed afterwards
     static Rom LoadFromBufferRef(std::span<uint8_t> buffer);     // buffer must not be freed during object lifetime
 
-    static void CreateInstance(const std::filesystem::path &filePath);
+    static void CreateInstance(std::span<uint8_t> buffer);
     static Rom &Instance() { return *globalInstance; }
 
     const uint8_t &operator[](size_t pos) const { return romData[pos]; }
@@ -96,22 +92,11 @@ public:
     std::string ReadString(size_t pos, size_t limit) const;
     std::string GetROMCode() const;
 
-    bool IsGsf() const;
-
 private:
     void Verify();
-    void LoadFile(const std::filesystem::path &filePath);
-    bool LoadZip(const std::filesystem::path &filePath);
-    bool LoadGsflib(const std::filesystem::path &filePath);
-    bool LoadGsflib(FileReader &fileReader);
-    bool LoadRaw(const std::filesystem::path &filePath);
-    bool LoadRaw(FileReader &fileReader);
 
     std::span<uint8_t> romData;
     std::vector<uint8_t> romContainer;
-    std::filesystem::path gsfPath;
-
-    bool isGsf = false;
 
     static std::unique_ptr<Rom> globalInstance;
 };

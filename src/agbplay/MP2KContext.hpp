@@ -1,6 +1,5 @@
 #pragma once
 
-#include "LoudnessCalculator.hpp"
 #include "MP2KChnPCM.hpp"
 #include "MP2KChnPSG.hpp"
 #include "MP2KPlayer.hpp"
@@ -69,7 +68,6 @@ struct MP2KContext
     std::vector<MP2KPlayer> players;
     std::vector<uint8_t> memaccArea;    // TODO, this will have to be accessible from outside for emulator support
     std::vector<sample> masterAudioBuffer;
-    LoudnessCalculator masterLoudnessCalculator;
 
     // sound channels
     std::list<MP2KChnPCM> sndChannels;
