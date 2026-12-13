@@ -38,6 +38,8 @@ void agbplay_mplay_volume(int player_idx, uint16_t track_bits, uint16_t volume);
 void agbplay_mplay_tempo(int player_idx, uint16_t tempo);
 void agbplay_mplay_pitch(int player_idx, uint16_t track_bits, int16_t pitch);
 void agbplay_mplay_panpot(int player_idx, uint16_t track_bits, int8_t pan);
+void agbplay_mplay_mod_depth(int player_idx, uint16_t track_bits, uint8_t mod_depth);
+void agbplay_mplay_lfo_speed(int player_idx, uint16_t track_bits, uint8_t lfo_speed);
 void agbplay_sound_mode(uint32_t mode);
 int agbplay_mplay_is_playing(int player_idx);
 

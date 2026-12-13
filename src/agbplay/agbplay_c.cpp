@@ -237,6 +237,32 @@ void agbplay_mplay_panpot(int player_idx, uint16_t track_bits, int8_t pan)
     }
 }
 
+void agbplay_mplay_mod_depth(int player_idx, uint16_t track_bits, uint8_t mod_depth)
+{
+    if (!g_state || !g_state->ctx || player_idx < 0)
+        return;
+    if (static_cast<size_t>(player_idx) >= g_state->ctx->players.size())
+        return;
+    auto &tracks = g_state->ctx->players[static_cast<size_t>(player_idx)].tracks;
+    for (size_t i = 0; i < tracks.size() && i < 16; i++) {
+        if (track_bits & (1u << i))
+            tracks[i].mod = mod_depth;
+    }
+}
+
+void agbplay_mplay_lfo_speed(int player_idx, uint16_t track_bits, uint8_t lfo_speed)
+{
+    if (!g_state || !g_state->ctx || player_idx < 0)
+        return;
+    if (static_cast<size_t>(player_idx) >= g_state->ctx->players.size())
+        return;
+    auto &tracks = g_state->ctx->players[static_cast<size_t>(player_idx)].tracks;
+    for (size_t i = 0; i < tracks.size() && i < 16; i++) {
+        if (track_bits & (1u << i))
+            tracks[i].lfos = lfo_speed;
+    }
+}
+
 void agbplay_sound_mode(uint32_t mode)
 {
     if (g_state && g_state->ctx)
