@@ -276,6 +276,11 @@ int agbplay_mplay_is_playing(int player_idx)
     return 0;
 }
 
+int agbplay_is_initialized(void)
+{
+    return (g_state && g_state->ctx) ? 1 : 0;
+}
+
 int agbplay_process(float *out_lr, size_t frames)
 {
     if (!g_state || !g_state->ctx || !out_lr)

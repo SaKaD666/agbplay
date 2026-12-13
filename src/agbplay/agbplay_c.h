@@ -42,6 +42,7 @@ void agbplay_mplay_mod_depth(int player_idx, uint16_t track_bits, uint8_t mod_de
 void agbplay_mplay_lfo_speed(int player_idx, uint16_t track_bits, uint8_t lfo_speed);
 void agbplay_sound_mode(uint32_t mode);
 int agbplay_mplay_is_playing(int player_idx);
+int agbplay_is_initialized(void);
 
 /* Generate `frames` stereo float32 samples into `out_lr` (2 * frames floats).
  * Returns 0 on success, -1 if not initialized. */
