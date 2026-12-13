@@ -20,11 +20,15 @@ typedef struct AgbplayConfig {
     uint8_t accurate_ch3_quantization; /* 0 or 1 */
     uint8_t accurate_ch3_volume;       /* 0 or 1 */
     uint8_t emulate_cgb_sustain_bug;   /* 0 or 1 */
+    uint8_t cgb_polyphony;             /* 0=mono_strict, 1=mono_smooth, 2=poly */
 } AgbplayConfig;
 
 /* Initialize agbplay engine from a GBA ROM buffer in memory.
  * Returns 0 on success, -1 on error. */
 int agbplay_init(const uint8_t *rom_data, size_t rom_size, const AgbplayConfig *cfg);
+
+/* Apply updated audio config live without reloading ROM. */
+void agbplay_apply_config(const AgbplayConfig *cfg);
 
 /* Free all agbplay resources. */
 void agbplay_shutdown(void);

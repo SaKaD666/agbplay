@@ -46,6 +46,18 @@ ResamplerType ToResamplerType(uint8_t type)
     }
 }
 
+CGBPolyphony ToCgbPolyphony(uint8_t poly)
+{
+    switch (poly) {
+    case 1:
+        return CGBPolyphony::MONO_SMOOTH;
+    case 2:
+        return CGBPolyphony::POLY;
+    default:
+        return CGBPolyphony::MONO_STRICT;
+    }
+}
+
 } // namespace
 
 int agbplay_init(const uint8_t *rom_data, size_t rom_size, const AgbplayConfig *cfg)
@@ -71,6 +83,7 @@ int agbplay_init(const uint8_t *rom_data, size_t rom_size, const AgbplayConfig *
         agbMode.accurateCh3Quantization = (cfg->accurate_ch3_quantization != 0);
         agbMode.accurateCh3Volume = (cfg->accurate_ch3_volume != 0);
         agbMode.emulateCgbSustainBug = (cfg->emulate_cgb_sustain_bug != 0);
+        agbMode.cgbPolyphony = ToCgbPolyphony(cfg->cgb_polyphony);
 
         SongTableInfo songTable{};
         songTable.pos = cfg->song_table_pos;
@@ -96,6 +109,20 @@ int agbplay_init(const uint8_t *rom_data, size_t rom_size, const AgbplayConfig *
         g_state.reset();
         return -1;
     }
+}
+
+void agbplay_apply_config(const AgbplayConfig *cfg)
+{
+    if (!g_state || !g_state->ctx || !cfg)
+        return;
+
+    g_state->ctx->agbplaySoundMode.resamplerTypeNormal = ToResamplerType(cfg->resampler_type_normal);
+    g_state->ctx->agbplaySoundMode.resamplerTypeFixed = ToResamplerType(cfg->resampler_type_fixed);
+    g_state->ctx->agbplaySoundMode.accurateCh3Quantization = (cfg->accurate_ch3_quantization != 0);
+    g_state->ctx->agbplaySoundMode.accurateCh3Volume = (cfg->accurate_ch3_volume != 0);
+    g_state->ctx->agbplaySoundMode.emulateCgbSustainBug = (cfg->emulate_cgb_sustain_bug != 0);
+    g_state->ctx->agbplaySoundMode.cgbPolyphony = ToCgbPolyphony(cfg->cgb_polyphony);
+    g_state->ctx->m4aSoundModePCMFreq(cfg->pcm_freq ? cfg->pcm_freq : 4);
 }
 
 void agbplay_shutdown(void)
