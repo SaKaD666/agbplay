@@ -129,6 +129,14 @@ void agbplay_stop_all(void)
         g_state->ctx->m4aMPlayAllStop();
 }
 
+void agbplay_continue_all(void)
+{
+    if (g_state && g_state->ctx) {
+        for (size_t i = 0; i < g_state->ctx->players.size(); i++)
+            g_state->ctx->m4aMPlayContinue(static_cast<uint8_t>(i));
+    }
+}
+
 void agbplay_mplay_stop(int player_idx)
 {
     if (g_state && g_state->ctx && player_idx >= 0)
@@ -233,6 +241,13 @@ void agbplay_sound_mode(uint32_t mode)
 {
     if (g_state && g_state->ctx)
         g_state->ctx->m4aSoundMode(mode);
+}
+
+int agbplay_mplay_is_playing(int player_idx)
+{
+    if (g_state && g_state->ctx && player_idx >= 0)
+        return g_state->ctx->m4aMPlayIsPlaying(static_cast<uint8_t>(player_idx)) ? 1 : 0;
+    return 0;
 }
 
 int agbplay_process(float *out_lr, size_t frames)
