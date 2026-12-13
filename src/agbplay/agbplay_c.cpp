@@ -63,7 +63,7 @@ int agbplay_init(const uint8_t *rom_data, size_t rom_size, const AgbplayConfig *
         MP2KSoundMode mp2kMode{};
         mp2kMode.vol = cfg->pcm_vol ? cfg->pcm_vol : 15;
         mp2kMode.rev = cfg->reverb_level;
-        mp2kMode.freq = 4; /* 13379 Hz */
+        mp2kMode.freq = cfg->pcm_freq ? cfg->pcm_freq : 4; /* 4 = 13379 Hz */
 
         AgbplaySoundMode agbMode{};
         agbMode.resamplerTypeNormal = ToResamplerType(cfg->resampler_type_normal);
