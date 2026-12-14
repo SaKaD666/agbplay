@@ -10,6 +10,7 @@ extern "C" {
 typedef struct AgbplayConfig {
     uint32_t sample_rate;
     uint32_t song_table_pos;
+    uint32_t cry_table_pos;
     uint16_t song_count;
     int8_t max_loops;
     uint8_t reverb_level;   /* 0-127, default 0 */
@@ -52,6 +53,15 @@ void agbplay_mplay_lfo_speed(int player_idx, uint16_t track_bits, uint8_t lfo_sp
 void agbplay_sound_mode(uint32_t mode);
 int agbplay_mplay_is_playing(int player_idx);
 int agbplay_is_initialized(void);
+int agbplay_get_song_player(uint16_t song_id);
+
+/* Pokémon cry playback (reads sample directly from ROM gCryTable). */
+void agbplay_play_cry(uint16_t cry_id,
+                      int8_t pan, int8_t volume, uint8_t priority,
+                      uint8_t reverse, uint32_t length, uint32_t release,
+                      uint32_t pitch, uint32_t chorus);
+void agbplay_stop_cry(void);
+int agbplay_is_cry_playing(void);
 
 /* Generate `frames` stereo float32 samples into `out_lr` (2 * frames floats).
  * Returns 0 on success, -1 if not initialized. */

@@ -5,6 +5,7 @@
 #include "Types.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <memory>
 #include <span>
@@ -22,6 +23,24 @@ struct AgbplayState {
     float fadeStep = 0.0f;
     int fadePlayer = -1;
     bool fadeOutActive = false;
+
+    struct CryVoice {
+        std::vector<int8_t> pcm;
+        double pos = 0.0;
+        double step = 0.0;
+        double posChorus = 0.0;
+        double stepChorus = 0.0;
+        float gainL = 0.0f;
+        float gainR = 0.0f;
+        float env = 1.0f;
+        float releaseStep = 0.0f;
+        uint32_t samplesRemaining = 0;
+        bool hasChorus = false;
+        bool releasing = false;
+        bool active = false;
+    } cry;
+    uint32_t sampleRate = 48000;
+    uint32_t cryTablePos = 0;
 
     explicit AgbplayState(Rom &&r) : rom(std::move(r)) {}
 };
@@ -102,6 +121,8 @@ int agbplay_init(const uint8_t *rom_data, size_t rom_size, const AgbplayConfig *
             songTable,
             playerTable
         );
+        state->sampleRate = cfg->sample_rate ? cfg->sample_rate : 48000;
+        state->cryTablePos = cfg->cry_table_pos;
 
         g_state = std::move(state);
         return 0;
@@ -314,6 +335,114 @@ int agbplay_is_initialized(void)
     return (g_state && g_state->ctx) ? 1 : 0;
 }
 
+int agbplay_get_song_player(uint16_t song_id)
+{
+    if (g_state && g_state->ctx)
+        return static_cast<int>(g_state->ctx->m4aSongNumPlayerGet(song_id));
+    return 0;
+}
+
+void agbplay_play_cry(uint16_t cry_id,
+                      int8_t pan, int8_t volume, uint8_t priority,
+                      uint8_t reverse, uint32_t length, uint32_t release,
+                      uint32_t pitch, uint32_t chorus)
+{
+    (void)priority;
+    if (!g_state || !g_state->ctx || g_state->cryTablePos == 0)
+        return;
+
+    const auto &rom = g_state->rom;
+    const size_t entryPos = static_cast<size_t>(g_state->cryTablePos) + static_cast<size_t>(cry_id) * 12;
+    if (entryPos + 12 > rom.Size())
+        return;
+
+    const uint32_t wavPtr = rom.ReadU32(entryPos + 4);
+    if (wavPtr < 0x08000000)
+        return;
+    const size_t wavPos = rom.ReadAgbPtrToPos(entryPos + 4);
+    if (wavPos + 16 > rom.Size())
+        return;
+
+    const uint16_t wavType = rom.ReadU16(wavPos);
+    const uint32_t sample_size = rom.ReadU32(wavPos + 12);
+    if (sample_size == 0)
+        return;
+
+    const int8_t *sample_data = reinterpret_cast<const int8_t *>(rom.GetPtr(wavPos + 16));
+    const uint8_t is_compressed = (wavType != 0) ? 1 : 0;
+
+    auto &c = g_state->cry;
+    c.pcm.resize(sample_size);
+
+    if (is_compressed) {
+        static constexpr int8_t kDeltaTable[16] = {
+            0, 1, 4, 9, 16, 25, 36, 49, -64, -49, -36, -25, -16, -9, -4, -1
+        };
+        const uint8_t *src = reinterpret_cast<const uint8_t *>(sample_data);
+        uint32_t outIdx = 0;
+        uint32_t blockIdx = 0;
+        while (outIdx < sample_size) {
+            const uint8_t *bp = src + blockIdx * 0x21;
+            int32_t s = static_cast<int8_t>(*bp++);
+            c.pcm[outIdx++] = static_cast<int8_t>(s);
+            if (outIdx < sample_size) {
+                s += kDeltaTable[*bp++ & 0xF];
+                c.pcm[outIdx++] = static_cast<int8_t>(s);
+            } else {
+                bp++;
+            }
+            for (int i = 2; i < 64 && outIdx < sample_size; i += 2) {
+                uint8_t temp = *bp++;
+                s += kDeltaTable[temp >> 4];
+                c.pcm[outIdx++] = static_cast<int8_t>(s);
+                if (outIdx < sample_size) {
+                    s += kDeltaTable[temp & 0xF];
+                    c.pcm[outIdx++] = static_cast<int8_t>(s);
+                }
+            }
+            blockIdx++;
+        }
+        if (reverse)
+            std::reverse(c.pcm.begin(), c.pcm.end());
+    } else if (reverse) {
+        for (uint32_t i = 0; i < sample_size; i++)
+            c.pcm[i] = sample_data[sample_size - 1 - i];
+    } else {
+        std::memcpy(c.pcm.data(), sample_data, sample_size);
+    }
+
+    const float sr = static_cast<float>(g_state->sampleRate ? g_state->sampleRate : 48000);
+    const double baseFreq = 13379.0 * std::pow(2.0, (static_cast<double>(pitch) - 15360.0) / 3072.0);
+    c.pos = 0.0;
+    c.step = baseFreq / static_cast<double>(sr);
+    c.hasChorus = (chorus != 0);
+    c.posChorus = 0.0;
+    c.stepChorus = c.step * (1.0 + static_cast<double>(chorus) * 0.00015);
+
+    const float vol = std::clamp(static_cast<float>(volume) / 127.0f, 0.0f, 1.0f);
+    const float panNorm = std::clamp(static_cast<float>(pan) / 64.0f, -1.0f, 1.0f);
+    c.gainL = vol * std::clamp(1.0f - panNorm * 0.5f, 0.0f, 1.0f);
+    c.gainR = vol * std::clamp(1.0f + panNorm * 0.5f, 0.0f, 1.0f);
+
+    c.env = 1.0f;
+    c.releasing = false;
+    const float relSec = (release > 0) ? (static_cast<float>(release) / 255.0f) * 0.6f : 0.05f;
+    c.releaseStep = 1.0f / (relSec * sr);
+    c.samplesRemaining = static_cast<uint32_t>((static_cast<double>(length) / 60.0) * sr);
+    c.active = true;
+}
+
+void agbplay_stop_cry(void)
+{
+    if (g_state)
+        g_state->cry.active = false;
+}
+
+int agbplay_is_cry_playing(void)
+{
+    return (g_state && g_state->cry.active) ? 1 : 0;
+}
+
 int agbplay_process(float *out_lr, size_t frames)
 {
     if (!g_state || !g_state->ctx || !out_lr)
@@ -342,6 +471,50 @@ int agbplay_process(float *out_lr, size_t frames)
 
     if (written < frames)
         std::memset(out_lr + written * 2, 0, (frames - written) * 2 * sizeof(float));
+
+    auto &c = g_state->cry;
+    if (c.active && !c.pcm.empty()) {
+        const size_t n = c.pcm.size();
+        for (size_t i = 0; i < frames; i++) {
+            if (c.pos >= static_cast<double>(n - 1)) {
+                c.active = false;
+                break;
+            }
+            const size_t idx = static_cast<size_t>(c.pos);
+            const float frac = static_cast<float>(c.pos - static_cast<double>(idx));
+            const float s0 = static_cast<float>(c.pcm[idx]) / 128.0f;
+            const float s1 = static_cast<float>(c.pcm[idx + 1]) / 128.0f;
+            float s = s0 + (s1 - s0) * frac;
+
+            if (c.hasChorus && c.posChorus < static_cast<double>(n - 1)) {
+                const size_t idxC = static_cast<size_t>(c.posChorus);
+                const float fracC = static_cast<float>(c.posChorus - static_cast<double>(idxC));
+                const float sc0 = static_cast<float>(c.pcm[idxC]) / 128.0f;
+                const float sc1 = static_cast<float>(c.pcm[idxC + 1]) / 128.0f;
+                s = 0.65f * s + 0.35f * (sc0 + (sc1 - sc0) * fracC);
+                c.posChorus += c.stepChorus;
+            }
+
+            s *= c.env;
+            out_lr[i * 2] += s * c.gainL;
+            out_lr[i * 2 + 1] += s * c.gainR;
+
+            c.pos += c.step;
+            if (!c.releasing) {
+                if (c.samplesRemaining > 0)
+                    c.samplesRemaining--;
+                else
+                    c.releasing = true;
+            } else {
+                c.env -= c.releaseStep;
+                if (c.env <= 0.0f) {
+                    c.env = 0.0f;
+                    c.active = false;
+                    break;
+                }
+            }
+        }
+    }
 
     return 0;
 }
